@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MongoDB → Atlas Search Converter</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap");
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0d0f12;
+        --surface: #141720;
+        --surface2: #1c2030;
+        --border: rgba(255, 255, 255, 0.07);
+        --border2: rgba(255, 255, 255, 0.13);
+        --text: #e8eaf0;
+        --muted: #6b7280;
+        --accent: #4ade80;
+        --accent-dim: rgba(74, 222, 128, 0.12);
+        --accent-glow: rgba(74, 222, 128, 0.25);
+        --error: #f87171;
+        --error-bg: rgba(248, 113, 113, 0.08);
+        --error-border: rgba(248, 113, 113, 0.2);
+        --stage-1: #60a5fa;
+        --stage-2: #a78bfa;
+        --stage-3: #fb923c;
+        --stage-4: #34d399;
+        --mono: "JetBrains Mono", monospace;
+        --sans: "Syne", sans-serif;
+        --radius: 10px;
+        --radius-sm: 6px;
+      }
+
+      html {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        min-height: 100vh;
+      }
+
+      body {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 48px 24px 80px;
+      }
+
+      /* Header */
+      .header {
+        margin-bottom: 40px;
+      }
+      .header h1 {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .header h1 .arrow {
+        display: inline-block;
+        color: var(--accent);
+        font-size: 20px;
+      }
+      .header p {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 6px;
+        font-family: var(--mono);
+      }
+
+      /* Supported operators */
+      .ops-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 28px;
+      }
+      .op-tag {
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        border: 0.5px solid var(--border2);
+        color: var(--muted);
+        background: var(--surface);
+      }
+      .op-tag.g {
+        border-color: rgba(74, 222, 128, 0.25);
+        color: rgba(74, 222, 128, 0.8);
+        background: rgba(74, 222, 128, 0.05);
+      }
+      .op-tag.b {
+        border-color: rgba(96, 165, 250, 0.25);
+        color: rgba(96, 165, 250, 0.8);
+        background: rgba(96, 165, 250, 0.05);
+      }
+      .op-tag.p {
+        border-color: rgba(167, 139, 250, 0.25);
+        color: rgba(167, 139, 250, 0.8);
+        background: rgba(167, 139, 250, 0.05);
+      }
+
+      /* Cards */
+      .card {
+        background: var(--surface);
+        border: 0.5px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .card-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      /* Examples */
+      .examples {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .example-btn {
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        border: 0.5px solid var(--border2);
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .example-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-dim);
+      }
+
+      /* Textarea */
+      textarea {
+        width: 100%;
+        height: 140px;
+        font-family: var(--mono);
+        font-size: 12.5px;
+        line-height: 1.7;
+        background: var(--bg);
+        border: 0.5px solid var(--border2);
+        border-radius: var(--radius-sm);
+        padding: 12px 14px;
+        color: var(--text);
+        resize: vertical;
+        outline: none;
+        transition: border-color 0.15s;
+      }
+      textarea:focus {
+        border-color: rgba(74, 222, 128, 0.4);
+      }
+      textarea::placeholder {
+        color: var(--muted);
+      }
+
+      /* Convert button */
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+      }
+      .btn-convert {
+        font-family: var(--sans);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 9px 20px;
+        border-radius: var(--radius-sm);
+        border: none;
+        background: var(--accent);
+        color: #0a1a0e;
+        cursor: pointer;
+        letter-spacing: 0.01em;
+        transition: all 0.15s;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .btn-convert:hover {
+        opacity: 0.88;
+        transform: translateY(-1px);
+      }
+      .btn-convert:active {
+        transform: translateY(0);
+      }
+      .btn-secondary {
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 500;
+        padding: 8px 14px;
+        border-radius: var(--radius-sm);
+        border: 0.5px solid var(--border2);
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .btn-secondary:hover {
+        color: var(--text);
+        border-color: var(--text);
+      }
+      .shortcut {
+        font-size: 11px;
+        color: var(--muted);
+        font-family: var(--mono);
+        margin-left: auto;
+      }
+
+      /* Output */
+      .output-card {
+        background: var(--surface);
+        border: 0.5px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .output-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-bottom: 0.5px solid var(--border);
+        background: var(--surface2);
+      }
+      .output-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .stage-count {
+        font-size: 11px;
+        font-family: var(--mono);
+        padding: 2px 8px;
+        border-radius: 20px;
+        background: var(--accent-dim);
+        color: var(--accent);
+        border: 0.5px solid var(--accent-glow);
+      }
+      .output-body {
+        padding: 0;
+      }
+      pre {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        line-height: 1.75;
+        padding: 20px;
+        overflow: auto;
+        max-height: 420px;
+        color: var(--text);
+        white-space: pre;
+      }
+      .placeholder-text {
+        padding: 40px 20px;
+        text-align: center;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .error-box {
+        margin: 0;
+        padding: 16px 20px;
+        background: var(--error-bg);
+        border-top: 0.5px solid var(--error-border);
+        color: var(--error);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+      }
+
+      /* JSON syntax highlighting */
+      .json-key {
+        color: #93c5fd;
+      }
+      .json-str {
+        color: #86efac;
+      }
+      .json-num {
+        color: #fcd34d;
+      }
+      .json-bool {
+        color: #f9a8d4;
+      }
+      .json-null {
+        color: var(--muted);
+      }
+      .json-bracket {
+        color: var(--muted);
+      }
+      .json-dollar {
+        color: #c4b5fd;
+      }
+
+      /* Stage labels in output */
+      .stage-labels {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        padding: 10px 20px;
+        border-bottom: 0.5px solid var(--border);
+        background: var(--surface);
+      }
+      .stage-pill {
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 2px 9px;
+        border-radius: 20px;
+        font-weight: 500;
+      }
+
+      /* Footer */
+      .footer {
+        margin-top: 48px;
+        padding-top: 24px;
+        border-top: 0.5px solid var(--border);
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+      }
+      .footer-section h3 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+      .footer-section p {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.6;
+        font-family: var(--mono);
+      }
+      .warn-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .warn-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--error);
+        margin-top: 5px;
+        flex-shrink: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>MongoDB <span class="arrow">→</span> Atlas Search</h1>
+      <p>
+        Converts find() queries into aggregation pipelines with $search stages
+      </p>
+    </div>
+
+    <div class="ops-bar">
+      <span class="op-tag g">$and</span>
+      <span class="op-tag g">$or</span>
+      <span class="op-tag g">$nor</span>
+      <span class="op-tag b">$in</span>
+      <span class="op-tag b">$nin</span>
+      <span class="op-tag b">$ne</span>
+      <span class="op-tag b">$not</span>
+      <span class="op-tag p">$gt / $gte</span>
+      <span class="op-tag p">$lt / $lte</span>
+      <span class="op-tag">$exists</span>
+      <span class="op-tag">$regex</span>
+      <span class="op-tag">.sort()</span>
+      <span class="op-tag">.skip()</span>
+      <span class="op-tag">.limit()</span>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-label">Input query</span>
+        <div class="examples">
+          <button class="example-btn" onclick="loadExample(0)">equality</button>
+          <button class="example-btn" onclick="loadExample(1)">
+            $or + range
+          </button>
+          <button class="example-btn" onclick="loadExample(2)">
+            $in + projection
+          </button>
+          <button class="example-btn" onclick="loadExample(3)">
+            full query
+          </button>
+          <button class="example-btn" onclick="loadExample(4)">
+            $nor + $exists
+          </button>
+        </div>
+      </div>
+      <textarea
+        id="input"
+        spellcheck="false"
+        placeholder='db.collection.find({ status: "active", age: { $gte: 18 } }, { name: 1 }).sort({ age: -1 }).limit(10)'
+      ></textarea>
+      <div class="actions">
+        <button class="btn-convert" onclick="convert()">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path
+              d="M2 7h10M8 3l4 4-4 4"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Convert
+        </button>
+        <button class="btn-secondary" onclick="clearAll()">Clear</button>
+        <span class="shortcut">⌘ Enter to convert</span>
+      </div>
+    </div>
+
+    <div class="output-card" id="output-card">
+      <div class="output-header">
+        <div class="output-meta">
+          <span class="card-label">Aggregation pipeline</span>
+          <span
+            class="stage-count"
+            id="stage-count"
+            style="display: none"
+          ></span>
+        </div>
+        <button
+          class="btn-secondary"
+          id="copy-btn"
+          onclick="copyOutput()"
+          style="display: none"
+        >
+          Copy JSON
+        </button>
+      </div>
+      <div id="stage-labels" class="stage-labels" style="display: none"></div>
+      <div class="output-body">
+        <div class="placeholder-text" id="placeholder">
+          // result will appear here
+        </div>
+        <pre id="output" style="display: none"></pre>
+        <div class="error-box" id="error-box" style="display: none"></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="footer-section">
+        <h3>Notes</h3>
+        <p>
+          $regex is mapped to Atlas <code>text</code> search (not exact
+          regex).<br />
+          Sort values 1/-1 are converted to "asc"/"desc".<br />
+          Empty queries match all documents via <code>exists: _id</code>.
+        </p>
+      </div>
+      <div class="footer-section">
+        <h3>Not supported</h3>
+        <div class="warn-item">
+          <div class="warn-dot"></div>
+          <p>$elemMatch, $size, $type</p>
+        </div>
+        <div class="warn-item">
+          <div class="warn-dot"></div>
+          <p>$where (JS expressions)</p>
+        </div>
+        <div class="warn-item">
+          <div class="warn-dot"></div>
+          <p>Geospatial operators</p>
+        </div>
+        <div class="warn-item">
+          <div class="warn-dot"></div>
+          <p>Array update operators</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const EXAMPLES = [
+        `db.users.find({ status: "active", verified: true })`,
+        `db.orders.find({
+  $or: [
+    { status: "pending" },
+    { priority: { $gte: 5 } }
+  ]
+})`,
+        `db.products.find(
+  { category: { $in: ["electronics", "books"] } },
+  { name: 1, price: 1, _id: 0 }
+)`,
+        `db.events.find(
+  {
+    $and: [
+      { date: { $gte: "2024-01-01", $lt: "2025-01-01" } },
+      { published: true },
+      { tags: { $in: ["featured", "trending"] } }
+    ]
+  },
+  { title: 1, date: 1 }
+).sort({ date: -1 }).skip(20).limit(10)`,
+        `db.profiles.find({
+  $nor: [{ banned: true }, { score: { $lt: 0 } }],
+  avatar: { $exists: true }
+})`,
+      ];
+
+      const STAGE_COLORS = {
+        $search: {
+          bg: "rgba(96,165,250,0.12)",
+          color: "#93c5fd",
+          border: "rgba(96,165,250,0.25)",
+        },
+        $project: {
+          bg: "rgba(167,139,250,0.12)",
+          color: "#c4b5fd",
+          border: "rgba(167,139,250,0.25)",
+        },
+        $skip: {
+          bg: "rgba(251,146,60,0.12)",
+          color: "#fdba74",
+          border: "rgba(251,146,60,0.25)",
+        },
+        $limit: {
+          bg: "rgba(251,146,60,0.12)",
+          color: "#fdba74",
+          border: "rgba(251,146,60,0.25)",
+        },
+        $count: {
+          bg: "rgba(52,211,153,0.12)",
+          color: "#6ee7b7",
+          border: "rgba(52,211,153,0.25)",
+        },
+      };
+
+      function loadExample(i) {
+        document.getElementById("input").value = EXAMPLES[i];
+        convert();
+      }
+
+      function clearAll() {
+        document.getElementById("input").value = "";
+        document.getElementById("output").style.display = "none";
+        document.getElementById("error-box").style.display = "none";
+        document.getElementById("placeholder").style.display = "block";
+        document.getElementById("stage-count").style.display = "none";
+        document.getElementById("copy-btn").style.display = "none";
+        document.getElementById("stage-labels").style.display = "none";
+      }
+
+      function copyOutput() {
+        const text = document.getElementById("output").textContent;
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => {
+          const btn = document.getElementById("copy-btn");
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = "Copy JSON"), 1600);
+        });
+      }
+
+      function showError(msg) {
+        document.getElementById("placeholder").style.display = "none";
+        document.getElementById("output").style.display = "none";
+        document.getElementById("error-box").style.display = "block";
+        document.getElementById("error-box").textContent = "// Error\n" + msg;
+        document.getElementById("stage-count").style.display = "none";
+        document.getElementById("copy-btn").style.display = "none";
+        document.getElementById("stage-labels").style.display = "none";
+      }
+
+      function showResult(pipeline) {
+        document.getElementById("placeholder").style.display = "none";
+        document.getElementById("error-box").style.display = "none";
+
+        const pre = document.getElementById("output");
+        pre.style.display = "block";
+        pre.innerHTML = syntaxHighlight(JSON.stringify(pipeline, null, 2));
+
+        const n = pipeline.length;
+        const sc = document.getElementById("stage-count");
+        sc.textContent = n + " stage" + (n !== 1 ? "s" : "");
+        sc.style.display = "inline-block";
+        document.getElementById("copy-btn").style.display = "block";
+
+        // stage labels
+        const labelsEl = document.getElementById("stage-labels");
+        const stageNames = pipeline.map((s) => Object.keys(s)[0]);
+        if (stageNames.length > 0) {
+          labelsEl.style.display = "flex";
+          labelsEl.innerHTML = stageNames
+            .map((name, i) => {
+              const c = STAGE_COLORS[name] || {
+                bg: "rgba(255,255,255,0.06)",
+                color: "#9ca3af",
+                border: "rgba(255,255,255,0.12)",
+              };
+              return `<span class="stage-pill" style="background:${c.bg};color:${c.color};border:0.5px solid ${c.border}">${i + 1}. ${name}</span>`;
+            })
+            .join("");
+        } else {
+          labelsEl.style.display = "none";
+        }
+      }
+
+      function syntaxHighlight(json) {
+        return json
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(
+            /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+            (match) => {
+              if (/^"/.test(match)) {
+                if (/:$/.test(match)) {
+                  const key = match.slice(0, -1);
+                  const inner = key.replace(/^"|"$/g, "");
+                  if (inner.startsWith("$"))
+                    return `<span class="json-dollar">${key}</span>:`;
+                  return `<span class="json-key">${key}</span>:`;
+                }
+                return `<span class="json-str">${match}</span>`;
+              }
+              if (/true|false/.test(match))
+                return `<span class="json-bool">${match}</span>`;
+              if (/null/.test(match))
+                return `<span class="json-null">${match}</span>`;
+              return `<span class="json-num">${match}</span>`;
+            },
+          );
+      }
+
+      function convert() {
+        try {
+          const raw = document.getElementById("input").value.trim();
+          if (!raw) {
+            showError("Paste a MongoDB find() query above.");
+            return;
+          }
+
+          const content = extractFindContent(raw);
+          if (content === null) {
+            showError(
+              "Could not find a find(...) call.\nMake sure your query looks like: db.collection.find({...})",
+            );
+            return;
+          }
+
+          const { query: queryStr, projection: projStr } =
+            splitQueryProjection(content);
+          const query = safeParse(queryStr);
+          const projection = safeParse(projStr);
+
+          if (
+            query === null &&
+            queryStr &&
+            queryStr.trim() !== "{}" &&
+            queryStr.trim() !== ""
+          ) {
+            showError(
+              "Failed to parse query object. Check for syntax errors:\n" +
+                queryStr,
+            );
+            return;
+          }
+
+          const pipeline = [];
+
+          const searchBody = buildSearchBody(query || {});
+          const sort = extractSort(raw);
+          if (sort) searchBody.sort = sort;
+
+          if (Object.keys(searchBody).length > 0) {
+            pipeline.push({ $search: searchBody });
+          }
+
+          if (projection && Object.keys(projection).length > 0) {
+            pipeline.push({ $project: projection });
+          }
+
+          const skip = extractStageNum(raw, "skip");
+          if (skip !== null) pipeline.push({ $skip: skip });
+
+          const limit = extractStageNum(raw, "limit");
+          if (limit !== null) pipeline.push({ $limit: limit });
+
+          if (/\.count\(\s*\)/.test(raw)) pipeline.push({ $count: "count" });
+
+          if (pipeline.length === 0) {
+            pipeline.push({ $search: { exists: { path: "_id" } } });
+          }
+
+          showResult(pipeline);
+        } catch (e) {
+          showError("Unexpected error: " + e.message);
+        }
+      }
+
+      function extractFindContent(input) {
+        const start = input.indexOf("find(");
+        if (start === -1) return null;
+        let i = start + 5,
+          depth = 0,
+          content = "";
+        for (; i < input.length; i++) {
+          const c = input[i];
+          if (c === "{") depth++;
+          if (c === "}") depth--;
+          if (c === ")" && depth === 0) break;
+          content += c;
+        }
+        return content.trim();
+      }
+
+      function splitQueryProjection(content) {
+        if (!content) return { query: null, projection: null };
+        let depth = 0,
+          commaIndex = -1;
+        for (let i = 0; i < content.length; i++) {
+          const c = content[i];
+          if (c === "{") depth++;
+          if (c === "}") depth--;
+          if (c === "," && depth === 0) {
+            commaIndex = i;
+            break;
+          }
+        }
+        if (commaIndex === -1)
+          return { query: content.trim() || null, projection: null };
+        return {
+          query: content.slice(0, commaIndex).trim() || null,
+          projection: content.slice(commaIndex + 1).trim() || null,
+        };
+      }
+
+      function safeParse(str) {
+        if (!str || str === "null" || str === "undefined") return null;
+        try {
+          return Function('"use strict"; return (' + str + ")")();
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function extractSort(input) {
+        const m = input.match(/\.sort\s*\((\{[\s\S]*?\})\)/);
+        if (!m) return null;
+        const parsed = safeParse(m[1]);
+        if (!parsed) return null;
+        const result = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          result[k] = v;
+        }
+        return result;
+      }
+
+      function extractStageNum(input, stage) {
+        const re = new RegExp("\\." + stage + "\\s*\\((\\d+)\\)");
+        const m = input.match(re);
+        return m ? parseInt(m[1]) : null;
+      }
+
+      function buildSearchBody(query) {
+        if (!query || Object.keys(query).length === 0) return {};
+        const clauses = toAtlasClauses(query);
+        if (clauses.length === 0) return {};
+        if (clauses.length === 1) return clauses[0];
+        return { compound: { must: clauses } };
+      }
+
+      function toAtlasClauses(node) {
+        if (!node || typeof node !== "object") return [];
+        const clauses = [];
+        for (const [key, value] of Object.entries(node)) {
+          if (key === "$and") {
+            const sub = value.flatMap((v) => toAtlasClauses(v));
+            if (sub.length === 1) clauses.push(sub[0]);
+            else if (sub.length > 1) clauses.push({ compound: { must: sub } });
+          } else if (key === "$or") {
+            const sub = value.flatMap((v) => toAtlasClauses(v));
+            clauses.push({ compound: { should: sub, minimumShouldMatch: 1 } });
+          } else if (key === "$nor") {
+            const sub = value.flatMap((v) => toAtlasClauses(v));
+            clauses.push({ compound: { mustNot: sub } });
+          } else if (
+            typeof value === "object" &&
+            value !== null &&
+            !Array.isArray(value)
+          ) {
+            clauses.push(parseFieldOperators(key, value));
+          } else {
+            clauses.push({ equals: { path: key, value: value } });
+          }
+        }
+        return clauses.filter(Boolean);
+      }
+
+      function parseFieldOperators(field, ops) {
+        const keys = Object.keys(ops);
+        if (keys.includes("$in"))
+          return { in: { path: field, value: ops.$in } };
+        if (keys.includes("$nin"))
+          return {
+            compound: { mustNot: [{ in: { path: field, value: ops.$nin } }] },
+          };
+        if (keys.includes("$ne"))
+          return {
+            compound: {
+              mustNot: [{ equals: { path: field, value: ops.$ne } }],
+            },
+          };
+        if (keys.includes("$exists"))
+          return ops.$exists
+            ? { exists: { path: field } }
+            : { compound: { mustNot: [{ exists: { path: field } }] } };
+        if (keys.includes("$regex"))
+          return { text: { query: ops.$regex, path: field } };
+        if (["$gt", "$gte", "$lt", "$lte"].some((op) => keys.includes(op))) {
+          const range = { path: field };
+          if (ops.$gt !== undefined) range.gt = ops.$gt;
+          if (ops.$gte !== undefined) range.gte = ops.$gte;
+          if (ops.$lt !== undefined) range.lt = ops.$lt;
+          if (ops.$lte !== undefined) range.lte = ops.$lte;
+          return { range };
+        }
+        if (keys.includes("$not"))
+          return {
+            compound: { mustNot: [parseFieldOperators(field, ops.$not)] },
+          };
+        return { equals: { path: field, value: ops } };
+      }
+
+      document.getElementById("input").addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") convert();
+      });
+    </script>
+  </body>
+</html>
